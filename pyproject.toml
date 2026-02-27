@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tibet-ci"
+version = "0.1.0"
+description = "Zero-Config CI/CD TIBET Integration — one line to audit your entire pipeline"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "J. van de Meent", email = "jasper@humotica.com" },
+    { name = "R. AI", email = "root_idd@humotica.nl" },
+]
+maintainers = [
+    { name = "Humotica AI Lab", email = "ai@humotica.nl" },
+]
+keywords = ["tibet", "ci", "cd", "github-actions", "gitlab-ci", "pipeline", "audit", "provenance"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Security",
+]
+dependencies = [
+    "tibet-core>=0.2.0",
+]
+
+[project.optional-dependencies]
+full = ["rich>=13.0.0", "tibet-pol>=0.1.0", "tibet-audit>=0.1.0", "tibet-forge>=0.1.0"]
+dev = ["pytest>=7.0", "ruff>=0.1.0"]
+
+[project.scripts]
+tibet-ci = "tibet_ci.cli:main"
+
+[project.urls]
+Homepage = "https://humotica.com"
+Repository = "https://github.com/jaspertvdm/tibet-ci"
+Documentation = "https://humotica.com/docs/tibet-ci"
+"Bug Tracker" = "https://github.com/jaspertvdm/tibet-ci/issues"
+"TIBET Protocol" = "https://pypi.org/project/tibet-core/"
+"IETF TIBET Draft" = "https://datatracker.ietf.org/doc/draft-vandemeent-tibet-provenance/"
