@@ -3,11 +3,14 @@ tibet-ci CLI — Zero-Config CI/CD TIBET Integration.
 
 Usage::
 
-    tibet-ci info            Concept overview
-    tibet-ci run [path]      Run full pipeline (auto-detect project)
-    tibet-ci detect [path]   Detect project type only
-    tibet-ci demo            Demo run with simulated project
-    tibet-ci badge [path]    Generate badge status
+    tibet-ci info              Concept overview
+    tibet-ci run [path]        Run full pipeline (auto-detect project)
+    tibet-ci detect [path]     Detect project type only
+    tibet-ci demo              Demo run with simulated project
+    tibet-ci badge [path]      Generate badge status
+    tibet-ci validate [path]   Quick project validation (no pipeline run)
+    tibet-ci audit-line [path] One-liner: badge + exit code (CI/CD friendly)
+    tibet-ci validate-demo     Demo all validators (project, AI, B2B)
 """
 
 import argparse
@@ -18,6 +21,7 @@ from pathlib import Path
 
 from .detector import detect_project
 from .runner import PipelineRunner, DEFAULT_STAGES
+from .validator import QuickValidator, AIValidator, B2BValidator
 
 
 def cmd_info(args: argparse.Namespace) -> int:
@@ -224,6 +228,189 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_validate(args: argparse.Namespace) -> int:
+    """Quick project validation — no pipeline run needed."""
+    path = args.path or "."
+    validator = QuickValidator()
+    result = validator.validate_project(path)
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+    else:
+        print()
+        print(f"  TIBET Validate: {Path(path).resolve()}")
+        print(f"  {'─' * 52}")
+        for check in result.checks:
+            marker = "[+]" if check["passed"] else "[X]"
+            print(f"  {marker} {check['name']:<18} {check['detail']}")
+        print(f"  {'─' * 52}")
+        print(f"  Badge:    {result.badge}")
+        print(f"  Passed:   {result.checks_passed}/{result.checks_passed + result.checks_failed}")
+        print(f"  Checksum: {result.checksum}")
+        print(f"  Time:     {result.duration_ms:.1f}ms")
+        print()
+
+    return 0 if result.valid else 1
+
+
+def cmd_audit_line(args: argparse.Namespace) -> int:
+    """One-liner audit — just badge + exit code."""
+    path = args.path or "."
+    validator = QuickValidator()
+    badge, exit_code = validator.audit_line(path)
+
+    if args.json:
+        print(json.dumps({"badge": badge, "exit_code": exit_code}))
+    else:
+        print(badge)
+
+    return exit_code
+
+
+def cmd_validate_chain(args: argparse.Namespace) -> int:
+    """Validate a TIBET chain from JSON file."""
+    chain_file = Path(args.file)
+    if not chain_file.exists():
+        print(f"File not found: {chain_file}", file=sys.stderr)
+        return 1
+
+    chain_data = json.loads(chain_file.read_text())
+    if not isinstance(chain_data, list):
+        chain_data = [chain_data]
+
+    validator = QuickValidator()
+    result = validator.validate_chain(chain_data)
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+    else:
+        print()
+        print(f"  TIBET Chain Validation: {chain_file}")
+        print(f"  {'─' * 52}")
+        for check in result.checks:
+            marker = "[+]" if check["passed"] else "[X]"
+            print(f"  {marker} {check['name']:<18} {check['detail']}")
+        print(f"  {'─' * 52}")
+        print(f"  Badge:    {result.badge}")
+        print(f"  Checksum: {result.checksum}")
+        print()
+
+    return 0 if result.valid else 1
+
+
+def cmd_validate_demo(args: argparse.Namespace) -> int:
+    """Demo all validators — project, AI pipeline, B2B transaction."""
+    print()
+    print("  TIBET-CI Validator Demo")
+    print("  " + "=" * 52)
+    print()
+
+    # 1. Project validation
+    print("  [1] Project Validation")
+    print("  " + "-" * 30)
+    with tempfile.TemporaryDirectory(prefix="tibet-ci-validate-") as tmpdir:
+        tmp = Path(tmpdir)
+        (tmp / "pyproject.toml").write_text('[project]\nname = "demo"\nversion = "0.1.0"\n')
+        (tmp / "src").mkdir()
+        (tmp / "src" / "main.py").write_text("print('hello')\n")
+        (tmp / "LICENSE").write_text("MIT\n")
+        (tmp / "README.md").write_text("# Demo\n")
+        (tmp / ".gitignore").write_text("__pycache__/\n")
+
+        v = QuickValidator()
+        result = v.validate_project(tmp)
+        for check in result.checks:
+            marker = "[+]" if check["passed"] else "[X]"
+            print(f"    {marker} {check['name']:<18} {check['detail']}")
+        print(f"    Badge: {result.badge} ({result.duration_ms:.1f}ms)")
+    print()
+
+    # 2. AI Pipeline validation
+    print("  [2] AI Pipeline Validation")
+    print("  " + "-" * 30)
+    ai = AIValidator()
+
+    # Good pipeline
+    good_steps = [
+        {"type": "data_ingestion", "source": "huggingface/dataset-x", "erin": {"action": "load"}, "token_id": "t1"},
+        {"type": "training", "version": "v2.1", "epochs": 10, "erin": {"action": "train"}, "token_id": "t2"},
+        {"type": "evaluation", "accuracy": 0.94, "erin": {"action": "eval"}, "token_id": "t3"},
+        {"type": "human_review", "reviewer": "jis:jasper", "approved": True, "erin": {"action": "review"}, "token_id": "t4"},
+    ]
+    result = ai.validate_ai_pipeline(good_steps)
+    print(f"    Complete pipeline: {result.badge}")
+    for check in result.checks:
+        marker = "[+]" if check["passed"] else "[X]"
+        print(f"      {marker} {check['detail']}")
+
+    print()
+
+    # Bad pipeline (no review, no versioning)
+    bad_steps = [
+        {"type": "training", "epochs": 5, "erin": {"action": "train"}, "token_id": "t1"},
+        {"type": "deployment", "target": "production", "erin": {"action": "deploy"}, "token_id": "t2"},
+    ]
+    result = ai.validate_ai_pipeline(bad_steps)
+    print(f"    Incomplete pipeline: {result.badge}")
+    for check in result.checks:
+        marker = "[+]" if check["passed"] else "[X]"
+        print(f"      {marker} {check['detail']}")
+    print()
+
+    # 3. B2B Transaction validation
+    print("  [3] B2B Transaction Validation")
+    print("  " + "-" * 30)
+    b2b = B2BValidator()
+
+    good_tx = {
+        "parties": [
+            {"name": "Humotica BV", "jis_did": "jis:humotica"},
+            {"name": "Bank NL", "jis_did": "jis:bank-nl"},
+        ],
+        "approvals": [
+            {"approver": "jis:jasper", "timestamp": "2026-03-07T10:00:00Z"},
+            {"approver": "jis:bank-nl:cfo", "timestamp": "2026-03-07T11:00:00Z"},
+        ],
+        "amount": 50000,
+        "timestamp": "2026-03-07T10:00:00Z",
+        "tibet_token": "tok_abc123",
+    }
+    result = b2b.validate_transaction(good_tx)
+    print(f"    Complete transaction: {result.badge}")
+    for check in result.checks:
+        marker = "[+]" if check["passed"] else "[X]"
+        print(f"      {marker} {check['detail']}")
+
+    print()
+
+    bad_tx = {
+        "parties": [{"name": "Unknown Corp"}],
+        "amount": 999999,
+    }
+    result = b2b.validate_transaction(bad_tx)
+    print(f"    Incomplete transaction: {result.badge}")
+    for check in result.checks:
+        marker = "[+]" if check["passed"] else "[X]"
+        print(f"      {marker} {check['detail']}")
+    print()
+
+    # Summary
+    print("  Usage in CI/CD:")
+    print("  " + "-" * 30)
+    print("    # One-liner (GitHub Actions / GitLab CI)")
+    print("    tibet-ci audit-line .        # Exit 0=pass, 1=fail")
+    print()
+    print("    # Full validation")
+    print("    tibet-ci validate .          # Project structure check")
+    print("    tibet-ci validate-chain r.json  # Chain integrity check")
+    print()
+    print("    # Python API")
+    print("    from tibet_ci import QuickValidator, AIValidator, B2BValidator")
+    print()
+
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="tibet-ci",
@@ -266,6 +453,25 @@ def main() -> None:
     p_badge.add_argument("path", nargs="?", default=".", help="Project path")
     p_badge.add_argument("-j", "--json", action="store_true", default=False)
 
+    # validate
+    p_validate = sub.add_parser("validate", help="Quick project validation (no pipeline run)")
+    p_validate.add_argument("path", nargs="?", default=".", help="Project path")
+    p_validate.add_argument("-j", "--json", action="store_true", default=False)
+
+    # audit-line
+    p_audit_line = sub.add_parser("audit-line", help="One-liner: badge + exit code")
+    p_audit_line.add_argument("path", nargs="?", default=".", help="Project path")
+    p_audit_line.add_argument("-j", "--json", action="store_true", default=False)
+
+    # validate-chain
+    p_chain = sub.add_parser("validate-chain", help="Validate TIBET chain from JSON file")
+    p_chain.add_argument("file", help="JSON file with TIBET chain")
+    p_chain.add_argument("-j", "--json", action="store_true", default=False)
+
+    # validate-demo
+    p_vdemo = sub.add_parser("validate-demo", help="Demo all validators (project, AI, B2B)")
+    p_vdemo.add_argument("-j", "--json", action="store_true", default=False)
+
     args = parser.parse_args()
 
     if not args.command:
@@ -278,5 +484,9 @@ def main() -> None:
         "run": cmd_run,
         "demo": cmd_demo,
         "badge": cmd_badge,
+        "validate": cmd_validate,
+        "audit-line": cmd_audit_line,
+        "validate-chain": cmd_validate_chain,
+        "validate-demo": cmd_validate_demo,
     }
     sys.exit(commands[args.command](args))

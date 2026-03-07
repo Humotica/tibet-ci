@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tibet-ci"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zero-Config CI/CD TIBET Integration — one line to audit your entire pipeline"
 readme = "README.md"
 license = { text = "MIT" }
@@ -35,6 +35,8 @@ dependencies = [
 
 [project.optional-dependencies]
 full = ["rich>=13.0.0", "tibet-pol>=0.1.0", "tibet-audit>=0.1.0", "tibet-forge>=0.1.0"]
+ai = ["tibet-audit>=0.1.0"]
+b2b = ["tibet-audit>=0.1.0"]
 dev = ["pytest>=7.0", "ruff>=0.1.0"]
 
 [project.scripts]

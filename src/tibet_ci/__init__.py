@@ -26,8 +26,9 @@ License: MIT — Humotica AI Lab 2025-2026
 from .detector import detect_project, ProjectInfo
 from .runner import PipelineRunner, PipelineResult, StageResult
 from .provenance import CIProvenance, CIToken
+from .validator import QuickValidator, AIValidator, B2BValidator, ValidationResult
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "PipelineRunner",
@@ -37,4 +38,8 @@ __all__ = [
     "CIToken",
     "ProjectInfo",
     "detect_project",
+    "QuickValidator",
+    "AIValidator",
+    "B2BValidator",
+    "ValidationResult",
 ]
